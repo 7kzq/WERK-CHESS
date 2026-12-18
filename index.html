@@ -1,0 +1,138 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>WERK CHESS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1713;color:#edf4ee;font-family:Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:14px}
+main{width:min(94vw,560px)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px}
+h1{font-size:23px;letter-spacing:2px;margin:0}
+button{background:#294637;color:white;border:0;border-radius:12px;padding:12px;font-weight:bold}
+#status{margin:12px 0;color:#c4d5ca;min-height:20px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:5px solid #20382c;border-radius:9px;overflow:hidden}
+.sq{display:flex;align-items:center;justify-content:center;position:relative;font-size:clamp(28px,9vw,54px);user-select:none;touch-action:manipulation}
+.light{background:#e5e8d5}.dark{background:#71927b}
+.white{color:white;text-shadow:0 1px 3px #222}.black{color:#17251e}
+.selected{box-shadow:inset 0 0 0 4px #f4d35e}
+.dot{position:absolute;width:24%;height:24%;border-radius:50%;background:#213e2c88}
+.capture:after{content:"";position:absolute;inset:5%;border:4px solid #e4c65c;border-radius:50%}
+.controls{display:flex;gap:10px;margin-top:15px}
+.controls button{flex:1}
+button:active{transform:scale(.97)}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>WERK CHESS</h1>
+<button onclick="reset()">НОВАЯ ИГРА</button>
+</header>
+<div id="status">Ход белых</div>
+<div id="board"></div>
+<div class="controls">
+<button onclick="undo()">ОТМЕНИТЬ</button>
+<button onclick="flip()">ПЕРЕВЕРНУТЬ</button>
+</div>
+</main>
+<script src="chess.min.js"></script>
+<script>
+const game=new Chess();
+const board=document.getElementById('board');
+const status=document.getElementById('status');
+const glyph={wp:'♙',wn:'♘',wb:'♗',wr:'♖',wq:'♕',wk:'♔',bp:'♟',bn:'♞',bb:'♝',br:'♜',bq:'♛',bk:'♚'};
+let selected=null,targets=[],flipped=false,last=null;
+
+function order(){
+ let a=[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)
+ a.push(String.fromCharCode(97+c)+(8-r));
+ return flipped?a.reverse():a;
+}
+
+function draw(){
+ board.innerHTML='';
+ order().forEach((sq,i)=>{
+  let r=Math.floor(i/8),c=i%8,p=game.get(sq);
+  let el=document.createElement('div');
+  el.className='sq '+((r+c)%2?'dark':'light');
+  if(selected===sq)el.classList.add('selected');
+  if(last&&last.includes(sq))el.style.background='#b8bd62';
+  if(targets.some(m=>m.to===sq)){
+   if(p)el.classList.add('capture');
+   else{
+    let dot=document.createElement('i');
+    dot.className='dot';
+    el.appendChild(dot);
+   }
+  }
+  if(p){
+   let span=document.createElement('span');
+   span.textContent=glyph[p.color+p.type];
+   span.className=p.color==='w'?'white':'black';
+   el.appendChild(span);
+  }
+  el.onclick=()=>tap(sq);
+  board.appendChild(el);
+ });
+ status.textContent=game.in_checkmate()?'МАТ!':
+ game.in_draw()?'НИЧЬЯ':
+ (game.turn()==='w'?'Ход белых':'Ход чёрных')+
+ (game.in_check()?' — ШАХ!':'');
+}
+
+function tap(sq){
+ if(selected){
+  let m=targets.find(x=>x.to===sq);
+  if(m){
+   let from=selected;
+   game.move({from:from,to:sq,promotion:'q'});
+   last=[from,sq];
+   selected=null;
+   targets=[];
+   draw();
+   let el=board.children[order().indexOf(sq)];
+   if(el)el.animate(
+    [{transform:'scale(.75)'},{transform:'scale(1)'}],
+    {duration:220,easing:'cubic-bezier(.2,.8,.2,1)'}
+   );
+   return;
+  }
+ }
+ let p=game.get(sq);
+ if(p&&p.color===game.turn()){
+  selected=sq;
+  targets=game.moves({square:sq,verbose:true});
+ }else{
+  selected=null;
+  targets=[];
+ }
+ draw();
+}
+
+function reset(){
+ game.reset();
+ selected=null;
+ targets=[];
+ last=null;
+ draw();
+}
+
+function undo(){
+ game.undo();
+ selected=null;
+ targets=[];
+ last=null;
+ draw();
+}
+
+function flip(){
+ flipped=!flipped;
+ draw();
+}
+draw();
+</script>
+</body>
+</html>
